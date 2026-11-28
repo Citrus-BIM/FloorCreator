@@ -118,17 +118,28 @@ namespace FloorCreator
 
             // Keep opening loops separate. A round column can have only two boundary arcs.
             var openings = boundary.Skip(1).Select(loop => loop.Select(segment => segment.GetCurve()).ToList()).ToList();
+            var phaseId = room.get_Parameter(BuiltInParameter.ROOM_PHASE_ID)?.AsElementId();
+            if (phaseId == null || !(doc.GetElement(phaseId) is Phase))
+                throw new ArgumentException("Не определена стадия помещения " + room.Id);
 #if R2019 || R2020 || R2021
             var floor = doc.Create.NewFloor(ToCurveArray(outer), type, room.Level, false);
-            doc.Regenerate();
-            foreach (var hole in openings)
-                doc.Create.NewOpening(floor, ToCurveArray(hole), true);
 #else
             var loops = new List<CurveLoop> { CurveLoop.Create(outer) };
             loops.AddRange(openings.Select(CurveLoop.Create));
             if (!BoundaryValidation.IsValidHorizontalBoundary(loops))
                 throw new ArgumentException("Границы пола не образуют горизонтальный профиль помещения " + room.Id);
             var floor = Floor.Create(doc, loops, type.Id, room.LevelId);
+#endif
+            if (floor.CreatedPhaseId != phaseId)
+            {
+                if (!floor.IsPhaseCreatedValid(phaseId))
+                    throw new InvalidOperationException("Нельзя назначить полу стадию помещения " + room.Id);
+                floor.CreatedPhaseId = phaseId;
+            }
+#if R2019 || R2020 || R2021
+            doc.Regenerate();
+            foreach (var hole in openings)
+                doc.Create.NewOpening(floor, ToCurveArray(hole), true);
 #endif
             var parameter = floor.get_Parameter(BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM);
             if (parameter == null || (Math.Abs(parameter.AsDouble() - offset) > 1e-9 &&
