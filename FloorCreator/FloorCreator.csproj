@@ -11,10 +11,14 @@
 	<ItemGroup>
 	  <Folder Include="CitrusTheme\" />
 	</ItemGroup>
-  <PropertyGroup>
-    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.Runtime.Serialization" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(RevitVersion)' != '' and '$(Configuration)' == 'R$(RevitVersion)'">
+    <DebugSymbols>false</DebugSymbols>
+    <DebugType>none</DebugType>
   </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  <ItemGroup Condition="'$(RevitVersion)' != '' and '$(Configuration)' == 'R$(RevitVersion)'">
+    <None Remove="App.config" />
   </ItemGroup>
 </Project>

@@ -1,28 +1,32 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.UI;
-using Newtonsoft.Json;
 
 namespace FloorCreator
 {
     public static class CitrusFinishAdapter
     {
-        public static string Describe() => JsonConvert.SerializeObject(new
-        {
-            ids = "Explicit Revit Room IDs in the active project.",
-            options = new
+        public static string Describe() =>
+            """
             {
-                floorTypeId = "Existing host FloorType ID. Model parameter must equal Пол or Полы. Omit with typeFromRoom=true.",
-                typeFromRoom = "Boolean, default false. Match each room's Floor Finish exactly to one existing type mark.",
-                offsetMm = "Required signed top-of-floor offset from room level, in mm.",
-                fillDoorPatches = "Boolean, default false. Include door threshold profiles.",
-                doorPhaseFilterId = "Optional existing PhaseFilter ID for threshold processing."
-            },
-            constraints = "Revit 2019+. Create only. No removal of existing finishes. Linked rooms are unsupported."
-        });
+                "ids": "Explicit Revit Room IDs in the active project.",
+                "options": {
+                    "floorTypeId": "Existing host FloorType ID. Model parameter must equal Пол or Полы. Omit with typeFromRoom=true.",
+                    "typeFromRoom": "Boolean, default false. Match each room's Floor Finish exactly to one existing type mark.",
+                    "offsetMm": "Required signed top-of-floor offset from room level, in mm.",
+                    "fillDoorPatches": "Boolean, default false. Include door threshold profiles.",
+                    "doorPhaseFilterId": "Optional existing PhaseFilter ID for threshold processing."
+                },
+                "constraints": "Revit 2019+. Create only. No removal of existing finishes. Linked rooms are unsupported."
+            }
+            """;
 
         public static string Run(UIApplication app, string requestJson)
             => Run(app, requestJson, () => { });
@@ -33,7 +37,7 @@ namespace FloorCreator
             var request = new FinishRequest(app, requestJson, "floorTypeId", "typeFromRoom", "offsetMm", "fillDoorPatches", "doorPhaseFilterId");
             var doc = request.Host;
             bool doors = request.Flag("fillDoorPatches");
-            var phaseFilter = request.Options["doorPhaseFilterId"] == null ? null : request.Existing<PhaseFilter>("doorPhaseFilterId");
+            var phaseFilter = request.HasOption("doorPhaseFilterId") ? request.Existing<PhaseFilter>("doorPhaseFilterId") : null;
             if (phaseFilter != null && !doors)
                 throw new ArgumentException("doorPhaseFilterId применяется только при fillDoorPatches=true.");
             double offset = request.Millimeters("offsetMm");
@@ -60,12 +64,38 @@ namespace FloorCreator
                 if (tx.Commit() != TransactionStatus.Committed)
                     throw new InvalidOperationException("Revit отклонил создание отделки. " + failures.Error);
             }
-            return JsonConvert.SerializeObject(new
+            var receipt = new Receipt
             {
-                affected = rooms.Count, message = "Создано полов: " + rooms.Count,
-                warnings = failures.Warnings.Distinct().ToArray(),
-                types = types.Values.GroupBy(t => t.Id).Select(g => new { typeId = g.Key.ToString(), name = g.First().Name, rooms = g.Count() })
-            });
+                Affected = rooms.Count,
+                Message = "Создано полов: " + rooms.Count,
+                Warnings = failures.Warnings.Distinct().ToArray(),
+                Types = types.Values.GroupBy(type => type.Id).Select(group => new TypeSummary
+                {
+                    TypeId = group.Key.ToString(),
+                    Name = group.First().Name,
+                    Rooms = group.Count()
+                }).ToArray()
+            };
+            using var stream = new MemoryStream();
+            new DataContractJsonSerializer(typeof(Receipt)).WriteObject(stream, receipt);
+            return Encoding.UTF8.GetString(stream.ToArray());
+        }
+
+        [DataContract]
+        private sealed class Receipt
+        {
+            [DataMember(Name = "affected", Order = 0)] public int Affected;
+            [DataMember(Name = "message", Order = 1)] public string Message = string.Empty;
+            [DataMember(Name = "warnings", Order = 2)] public string[] Warnings = Array.Empty<string>();
+            [DataMember(Name = "types", Order = 3)] public TypeSummary[] Types = Array.Empty<TypeSummary>();
+        }
+
+        [DataContract]
+        private sealed class TypeSummary
+        {
+            [DataMember(Name = "typeId", Order = 0)] public string TypeId = string.Empty;
+            [DataMember(Name = "name", Order = 1)] public string Name = string.Empty;
+            [DataMember(Name = "rooms", Order = 2)] public int Rooms;
         }
 
         private static Dictionary<ElementId, FloorType> ResolveTypes(FinishRequest request, List<Room> rooms)
@@ -77,7 +107,7 @@ namespace FloorCreator
                     throw new ArgumentException("Выберите тип пола со значением «Пол» или «Полы» в параметре «Модель».");
                 return rooms.ToDictionary(room => room.Id, room => type);
             }
-            if (request.Options["floorTypeId"] != null)
+            if (request.HasOption("floorTypeId"))
                 throw new ArgumentException("Передайте floorTypeId или typeFromRoom=true, но не оба параметра.");
             var marks = new FilteredElementCollector(request.Host).OfClass(typeof(FloorType))
                 .OfCategory(BuiltInCategory.OST_Floors).WhereElementIsElementType().Cast<FloorType>().Where(IsFinishType)
