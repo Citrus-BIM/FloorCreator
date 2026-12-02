@@ -6,8 +6,8 @@
         xmlns:local="clr-namespace:FloorCreator"
         mc:Ignorable="d"
         Title="Полы"
-        Height="560" Width="720"
-        MinHeight="560" MinWidth="700" MaxHeight="560"
+        Height="540" Width="720"
+        MinHeight="540" MinWidth="700" MaxHeight="540"
         WindowStyle="SingleBorderWindow"
         ResizeMode="NoResize"
         Icon="Resources/citrus.ico"
@@ -103,7 +103,7 @@
             <GroupBox Header="Параметры пола"
                       Grid.Row="0"
                       Margin="0,0,0,8">
-                <Grid Margin="10,6,10,10">
+                <Grid Margin="10,0,10,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>

@@ -160,6 +160,8 @@ namespace FloorCreator
                 throw new ArgumentException("Границы пола не образуют горизонтальный профиль помещения " + room.Id);
             var floor = Floor.Create(doc, loops, type.Id, room.LevelId);
 #endif
+            if (!Equals(floor.DesignOption?.Id, room.DesignOption?.Id))
+                throw new InvalidOperationException("Вариант конструкции новой отделки не совпадает с вариантом выбранного элемента " + room.Id);
             if (floor.CreatedPhaseId != phaseId)
             {
                 if (!floor.IsPhaseCreatedValid(phaseId))

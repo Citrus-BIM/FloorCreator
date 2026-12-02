@@ -361,3 +361,25 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Published RibbonCITRUS modules
+!/bin/
+/bin/*
+!/bin/R2019/
+!/bin/R2020/
+!/bin/R2021/
+!/bin/R2022/
+!/bin/R2023/
+!/bin/R2024/
+!/bin/R2025/
+!/bin/R2026/
+!/bin/R2027/
+/bin/R*/*
+!/bin/R*/FloorCreator.dll
+!/bin/R202[5-7]/FloorCreator.deps.json
+!/bin/R*/FloorCreatorSettings.xml
+!/bin/R*/data/
+/bin/R*/data/*
+!/bin/R*/data/FloorCreatorCommand.txt
+!/bin/R*/data/FloorCreatorCommand_large.png
+!/bin/R*/data/FloorCreatorCommand_small.png
